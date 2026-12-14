@@ -5,6 +5,56 @@
   font-weight: 100 900;
   font-display: swap;
 }
+
+.store-tag-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 0 13px;
+  margin-bottom: 17px;
+  border-bottom: 1px solid var(--line);
+  color: #c3cdd7;
+  font-size: 12px;
+}
+.store-tag-heading button {
+  padding: 7px 10px;
+  font-size: 11px;
+}
+.group-field {
+  margin-bottom: 21px;
+}
+.group-field > .form-label {
+  margin-bottom: 9px;
+}
+.group-tools {
+  display: flex;
+  gap: 8px;
+}
+.group-tools button {
+  padding: 7px 9px;
+  font-size: 11px;
+}
+.group-inline-editor {
+  border-left: 2px solid #687684;
+  background: #0f1419;
+  padding: 14px;
+  margin-top: 13px;
+}
+.group-inline-editor .form-label {
+  margin-bottom: 12px;
+}
+.group-inline-editor .button-row {
+  flex-wrap: wrap;
+}
+.group-inline-editor button {
+  padding: 8px 10px;
+  font-size: 11px;
+}
+.tag-dialog-description {
+  font-size: 11px;
+  color: #b3beca;
+  margin-bottom: 20px;
+}
 @font-face {
   font-family: "Barlow Condensed";
   src: url("/fonts/BarlowCondensed-Medium.ttf") format("truetype");

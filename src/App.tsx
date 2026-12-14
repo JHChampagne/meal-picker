@@ -32,11 +32,11 @@ import {
   AlertCircle,
 } from "lucide-react";
 import {
-  GROUPS,
   type AppData,
   type Restaurant,
   type Filters,
   type TagGroup,
+  type Tag,
   type ImportPreview,
 } from "./core/types";
 import {
@@ -49,9 +49,14 @@ import {
   removeTag,
   sampleData,
   segments,
+  addGroup,
+  renameGroup,
+  saveTag,
 } from "./core/domain";
 import { isSafeUrl } from "./core/validation";
 import { Empty, Modal, TargetScanner, dossierId } from "./components";
+
+import { GroupField, TagDialog, type GroupActions } from "./TagEditor";
 
 type Page = "pick" | "restaurants" | "history" | "tags" | "settings";
 const blankFilters: Filters = {
@@ -97,7 +102,7 @@ export default function App() {
   const [importing, setImporting] = useState<ImportPreview | null>(null);
   const [manual, setManual] = useState(false);
   const [dataPath, setDataPath] = useState("");
-  const [version, setVersion] = useState("1.1.0");
+  const [version, setVersion] = useState("1.2.0");
   const [listSearch, setListSearch] = useState("");
   const [allowRepeat, setAllowRepeat] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -118,6 +123,7 @@ export default function App() {
     name: string;
     group: TagGroup;
   }>({ name: "", group: "自定义" });
+  const [tagGroupEditing, setTagGroupEditing] = useState(false);
 
   useEffect(() => {
     if (!window.desktop) {
@@ -160,6 +166,34 @@ export default function App() {
       saveLock.current = false;
       setSaving(false);
     }
+  };
+  useEffect(() => {
+    setTagForm((f) =>
+      data.groups.includes(f.group) ? f : { ...f, group: data.groups[0] },
+    );
+  }, [data.groups]);
+  const onAddGroup = async (name: string) => {
+    const next = addGroup(data, name);
+    return (await commit(next, "分组已添加")) ? name.trim() : null;
+  };
+  const onRenameGroup = async (previous: string, name: string) => {
+    const next = renameGroup(data, previous, name);
+    if (!(await commit(next, "分组已重命名"))) return null;
+    setTagForm((f) =>
+      f.group === previous ? { ...f, group: name.trim() } : f,
+    );
+    return name.trim();
+  };
+  const onCreateTag = async (
+    name: string,
+    group: string,
+  ): Promise<Tag | null> => {
+    const next = saveTag(data, { name, group });
+    if (next.data === data) {
+      setNotice("已选用已有标签");
+      return next.tag;
+    }
+    return (await commit(next.data, "标签已添加")) ? next.tag : null;
   };
   const apiAction = async <T,>(
     action: () => Promise<T>,
@@ -512,7 +546,7 @@ export default function App() {
                       />
                     </div>
                     <div className="filter-groups">
-                      {GROUPS.map((group) => (
+                      {data.groups.map((group) => (
                         <div className="filter-group" key={group}>
                           <label>{group}</label>
                           <div className="chips">
@@ -1106,7 +1140,7 @@ export default function App() {
                     </div>
                     <span className="muted">{data.tags.length} 个</span>
                   </div>
-                  {GROUPS.map((group) => (
+                  {data.groups.map((group) => (
                     <div className="tag-section" key={group}>
                       <h3>{group}</h3>
                       {data.tags
@@ -1148,7 +1182,7 @@ export default function App() {
                                       if (tagForm.id === t.id)
                                         setTagForm({
                                           name: "",
-                                          group: "自定义",
+                                          group: tagForm.group,
                                         });
                                       setConfirm(null);
                                     }
@@ -1172,38 +1206,17 @@ export default function App() {
                   <form
                     onSubmit={async (e) => {
                       e.preventDefault();
-                      const name = tagForm.name.trim();
-                      if (!name) return;
-                      if (
-                        data.tags.some(
-                          (t) =>
-                            t.id !== tagForm.id &&
-                            t.group === tagForm.group &&
-                            t.name === name,
+                      if (tagGroupEditing) return;
+                      try {
+                        const next = saveTag(data, tagForm);
+                        if (
+                          next.data === data ||
+                          (await commit(next.data, "标签已保存"))
                         )
-                      ) {
-                        setError("同一分组中已经有这个标签了");
-                        return;
+                          setTagForm({ name: "", group: tagForm.group });
+                      } catch (e) {
+                        setError(errorText(e));
                       }
-                      const tag = {
-                        id: tagForm.id || newId(),
-                        name,
-                        group: tagForm.group,
-                      };
-                      if (
-                        await commit(
-                          {
-                            ...data,
-                            tags: tagForm.id
-                              ? data.tags.map((t) =>
-                                  t.id === tag.id ? tag : t,
-                                )
-                              : [...data.tags, tag],
-                          },
-                          "标签已保存",
-                        )
-                      )
-                        setTagForm({ name: "", group: "自定义" });
                     }}
                   >
                     <label className="form-label">
@@ -1218,24 +1231,21 @@ export default function App() {
                         }
                       />
                     </label>
-                    <label className="form-label">
-                      所属分组
-                      <select
-                        value={tagForm.group}
-                        onChange={(e) =>
-                          setTagForm((f) => ({
-                            ...f,
-                            group: e.target.value as TagGroup,
-                          }))
-                        }
-                      >
-                        {GROUPS.map((g) => (
-                          <option key={g}>{g}</option>
-                        ))}
-                      </select>
-                    </label>
+                    <GroupField
+                      groups={data.groups}
+                      value={tagForm.group}
+                      saving={saving}
+                      onChange={(group) => setTagForm((f) => ({ ...f, group }))}
+                      onAddGroup={onAddGroup}
+                      onRenameGroup={onRenameGroup}
+                      onEditingChange={setTagGroupEditing}
+                    />
                     <div className="button-row">
-                      <button className="primary" type="submit">
+                      <button
+                        className="primary"
+                        type="submit"
+                        disabled={tagGroupEditing}
+                      >
                         <Plus size={16} />
                         {tagForm.id ? "保存修改" : "添加标签"}
                       </button>
@@ -1243,7 +1253,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() =>
-                            setTagForm({ name: "", group: "自定义" })
+                            setTagForm({ name: "", group: tagForm.group })
                           }
                         >
                           取消编辑
@@ -1424,6 +1434,9 @@ export default function App() {
           data={data}
           saving={saving}
           onClose={closeEditor}
+          onCreateTag={onCreateTag}
+          onAddGroup={onAddGroup}
+          onRenameGroup={onRenameGroup}
           onSave={async (r) => {
             const same = data.restaurants.some(
               (x) => x.id !== r.id && x.name === r.name,
@@ -1495,13 +1508,19 @@ function RestaurantEditor({
   saving,
   onClose,
   onSave,
-}: {
+  onCreateTag,
+  onAddGroup,
+  onRenameGroup,
+}: GroupActions & {
+  onCreateTag(name: string, group: string): Promise<Tag | null>;
   restaurant: Restaurant | null;
   data: AppData;
   saving: boolean;
   onClose: () => void;
   onSave: (r: Restaurant) => Promise<void>;
 }) {
+  const [tagDialog, setTagDialog] = useState(false);
+  const closeTagDialog = useCallback(() => setTagDialog(false), []);
   const [name, setName] = useState(restaurant?.name || "");
   const [price, setPrice] = useState(restaurant?.price?.toString() || "");
   const [address, setAddress] = useState(restaurant?.address || "");
@@ -1539,147 +1558,175 @@ function RestaurantEditor({
     });
   };
   return (
-    <Modal
-      title={restaurant ? "编辑店铺" : "添加店铺档案"}
-      onClose={onClose}
-      wide
-    >
-      <form onSubmit={submit}>
-        <fieldset className="plain-fieldset" disabled={saving}>
-          <div className="form-grid">
-            <label className="form-label">
-              店铺名称 <span>*</span>
-              <input
-                autoFocus
-                required
-                maxLength={100}
-                placeholder="例如：楼下的湘菜馆"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <label className="form-label">
-              人均价格（元，可不填）
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                max="1000000"
-                placeholder="例如：35"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-              />
-            </label>
-          </div>
-          {GROUPS.map((g) => (
-            <div className="form-tag-group" key={g}>
-              <label>{g}</label>
-              <div className="chips">
-                {data.tags
-                  .filter((t) => t.group === g)
-                  .map((t) => (
-                    <button
-                      type="button"
-                      className={`chip ${ids.includes(t.id) ? "chosen" : ""}`}
-                      key={t.id}
-                      aria-pressed={ids.includes(t.id)}
-                      onClick={() =>
-                        setIds((v) =>
-                          v.includes(t.id)
-                            ? v.filter((id) => id !== t.id)
-                            : [...v, t.id],
-                        )
-                      }
-                    >
-                      {t.name}
-                    </button>
-                  ))}
-                {!data.tags.some((t) => t.group === g) && (
-                  <span className="tiny muted">可在标签管理中添加</span>
-                )}
-              </div>
+    <>
+      <Modal
+        title={restaurant ? "编辑店铺" : "添加店铺档案"}
+        onClose={onClose}
+        wide
+      >
+        <form onSubmit={submit}>
+          <fieldset className="plain-fieldset" disabled={saving}>
+            <div className="form-grid">
+              <label className="form-label">
+                店铺名称 <span>*</span>
+                <input
+                  autoFocus
+                  required
+                  maxLength={100}
+                  placeholder="例如：楼下的湘菜馆"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <label className="form-label">
+                人均价格（元，可不填）
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="1000000"
+                  placeholder="例如：35"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                />
+              </label>
             </div>
-          ))}
-          <label className="form-label">
-            地址
-            <input
-              maxLength={500}
-              placeholder="可选，记下位置或分店"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-            />
-          </label>
-          <label className="form-label">
-            店铺 / 点餐链接
-            <input
-              maxLength={2000}
-              placeholder="https://…（可选）"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-          </label>
-          <label className="form-label">
-            备注
-            <textarea
-              maxLength={5000}
-              rows={3}
-              placeholder="记录招牌菜、忌口或营业时间"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </label>
-          <div className="form-bottom">
+            <div className="store-tag-heading">
+              <span>店铺标签</span>
+              <button type="button" onClick={() => setTagDialog(true)}>
+                <Plus size={14} />
+                添加标签
+              </button>
+            </div>
+            {data.groups.map((g) => (
+              <div className="form-tag-group" key={g}>
+                <label>{g}</label>
+                <div className="chips">
+                  {data.tags
+                    .filter((t) => t.group === g)
+                    .map((t) => (
+                      <button
+                        type="button"
+                        className={`chip ${ids.includes(t.id) ? "chosen" : ""}`}
+                        key={t.id}
+                        aria-pressed={ids.includes(t.id)}
+                        onClick={() =>
+                          setIds((v) =>
+                            v.includes(t.id)
+                              ? v.filter((id) => id !== t.id)
+                              : [...v, t.id],
+                          )
+                        }
+                      >
+                        {t.name}
+                      </button>
+                    ))}
+                  {!data.tags.some((t) => t.group === g) && (
+                    <span className="tiny muted">可通过上方按钮添加标签</span>
+                  )}
+                </div>
+              </div>
+            ))}
             <label className="form-label">
-              偏好权重
-              <select
-                value={weight}
-                onChange={(e) => setWeight(Number(e.target.value))}
-              >
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <option key={i} value={i}>
-                    {i} ·{" "}
-                    {
-                      ["基础", "较低偏好", "中等偏好", "较高偏好", "最高偏好"][
-                        i - 1
-                      ]
-                    }
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="check-label">
+              地址
               <input
-                type="checkbox"
-                checked={favorite}
-                onChange={(e) => setFavorite(e.target.checked)}
+                maxLength={500}
+                placeholder="可选，记下位置或分店"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
               />
-              收藏这家店
             </label>
-            <label className="check-label">
+            <label className="form-label">
+              店铺 / 点餐链接
               <input
-                type="checkbox"
-                checked={enabled}
-                onChange={(e) => setEnabled(e.target.checked)}
+                maxLength={2000}
+                placeholder="https://…（可选）"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
               />
-              参与抽选
             </label>
-          </div>
-          {err && (
-            <p role="alert" className="form-error">
-              {err}
-            </p>
-          )}
-          <div className="modal-actions">
-            <button type="button" onClick={onClose}>
-              取消
-            </button>
-            <button className="primary" type="submit">
-              {saving ? "正在保存…" : "保存店铺"}
-            </button>
-          </div>
-        </fieldset>
-      </form>
-    </Modal>
+            <label className="form-label">
+              备注
+              <textarea
+                maxLength={5000}
+                rows={3}
+                placeholder="记录招牌菜、忌口或营业时间"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </label>
+            <div className="form-bottom">
+              <label className="form-label">
+                偏好权重
+                <select
+                  value={weight}
+                  onChange={(e) => setWeight(Number(e.target.value))}
+                >
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <option key={i} value={i}>
+                      {i} ·{" "}
+                      {
+                        [
+                          "基础",
+                          "较低偏好",
+                          "中等偏好",
+                          "较高偏好",
+                          "最高偏好",
+                        ][i - 1]
+                      }
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="check-label">
+                <input
+                  type="checkbox"
+                  checked={favorite}
+                  onChange={(e) => setFavorite(e.target.checked)}
+                />
+                收藏这家店
+              </label>
+              <label className="check-label">
+                <input
+                  type="checkbox"
+                  checked={enabled}
+                  onChange={(e) => setEnabled(e.target.checked)}
+                />
+                参与抽选
+              </label>
+            </div>
+            {err && (
+              <p role="alert" className="form-error">
+                {err}
+              </p>
+            )}
+            <div className="modal-actions">
+              <button type="button" onClick={onClose}>
+                取消
+              </button>
+              <button className="primary" type="submit">
+                {saving ? "正在保存…" : "保存店铺"}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </Modal>
+      {tagDialog && (
+        <TagDialog
+          groups={data.groups}
+          saving={saving}
+          onClose={closeTagDialog}
+          onAddGroup={onAddGroup}
+          onRenameGroup={onRenameGroup}
+          onCreateTag={async (name, group) => {
+            const tag = await onCreateTag(name, group);
+            if (tag)
+              setIds((ids) => (ids.includes(tag.id) ? ids : [...ids, tag.id]));
+            return tag;
+          }}
+        />
+      )}
+    </>
   );
 }
 function ManualMeal({

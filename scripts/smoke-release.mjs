@@ -44,15 +44,18 @@ try {
     .waitFor({ timeout: 30000 });
   await page.evaluate(() => document.fonts.ready);
   const fontsReady = await page.evaluate(() =>
-    ['Noto Sans SC', 'Barlow Condensed'].every(name =>
-      Array.from(document.fonts).some(face => face.family.replaceAll('"','') === name && face.status === 'loaded')
-    )
+    ["Noto Sans SC", "Barlow Condensed"].every((name) =>
+      Array.from(document.fonts).some(
+        (face) =>
+          face.family.replaceAll('"', "") === name && face.status === "loaded",
+      ),
+    ),
   );
-  if (!fontsReady) throw new Error('Packaged offline fonts failed to load');
+  if (!fontsReady) throw new Error("Packaged offline fonts failed to load");
   if ((await page.evaluate(() => typeof window.desktop.load)) !== "function")
     throw new Error("Preload API missing");
   const result = await page.evaluate(() => window.desktop.load());
-  if (result.data.schemaVersion !== 1)
+  if (result.data.schemaVersion !== 2)
     throw new Error("Packaged data API failed");
   console.log("Packaged EXE opened successfully: " + name);
   await page.close();

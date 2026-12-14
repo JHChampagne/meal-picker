@@ -113,7 +113,12 @@ test("兼容旧版数据，长店名与大量候选可操作；全部页面和�
   legacy.restaurants[0].name =
     "旧版店铺档案・湘菜与家常菜・这是用于验证完整店名显示的虚构分店名称";
   legacy.restaurants[0].address = "虚构地址，仅供测试";
-  const original = JSON.stringify(legacy, null, 2);
+  const { groups: _groups, ...legacyFields } = legacy;
+  const original = JSON.stringify(
+    { ...legacyFields, schemaVersion: 1 },
+    null,
+    2,
+  );
   await app.close();
   await writeFile(path.join(dir, "data.json"), original, "utf8");
   app = await electron.launch({

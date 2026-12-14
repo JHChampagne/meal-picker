@@ -23,7 +23,10 @@ export function Modal({
           'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
         ) || [],
       );
-    focusable()[0]?.focus();
+    (
+      ref.current?.querySelector<HTMLElement>("[data-autofocus]") ||
+      focusable()[0]
+    )?.focus();
     const listener = (e: KeyboardEvent) => {
       const modals = document.querySelectorAll('[role="dialog"]');
       if (modals[modals.length - 1] !== ref.current) return;

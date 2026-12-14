@@ -1,8 +1,8 @@
 {
   "name": "meal-picker",
   "productName": "今天吃啥",
-  "version": "1.0.0",
-  "description": "用标签整理餐厅，用转盘决定今天吃啥。离线、本地优先的 Windows 桌面软件。",
+  "version": "1.1.0",
+  "description": "今天吃啥 / MEAL OPS。本地餐厅档案、条件筛选与随机推荐。",
   "author": "Meal Picker Contributors",
   "license": "MIT",
   "type": "module",
@@ -34,18 +34,60 @@
     "vite": "^7.3.0",
     "vitest": "^4.0.0"
   },
-  "overrides": { "tar": "^8.0.2" },
+  "overrides": {
+    "tar": "^8.0.2"
+  },
   "build": {
     "appId": "io.mealpicker.desktop",
     "productName": "今天吃啥",
     "executableName": "MealPicker",
-    "directories": { "output": "release", "buildResources": "assets" },
-    "files": ["dist/**/*", "dist-electron/**/*", "assets/icon.ico", "package.json"],
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "assets/icon.ico",
+      "THIRD_PARTY_NOTICES.md",
+      "package.json"
+    ],
     "asar": true,
     "electronDist": "node_modules/electron/dist",
     "publish": null,
-    "win": { "icon": "assets/icon.ico", "target": [{"target":"nsis","arch":["x64"]},{"target":"portable","arch":["x64"]}] },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "deleteAppDataOnUninstall": false, "artifactName": "MealPicker-${version}-Setup-x64.exe", "createDesktopShortcut": true, "shortcutName": "今天吃啥", "installerLanguages": ["zh_CN", "en_US"], "displayLanguageSelector": false },
-    "portable": { "artifactName": "MealPicker-${version}-Portable-x64.exe" }
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "MealPicker-${version}-Setup-x64.exe",
+      "createDesktopShortcut": true,
+      "shortcutName": "今天吃啥",
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ],
+      "displayLanguageSelector": false
+    },
+    "portable": {
+      "artifactName": "MealPicker-${version}-Portable-x64.exe"
+    }
   }
 }
